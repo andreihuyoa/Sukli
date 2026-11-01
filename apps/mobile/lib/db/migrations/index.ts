@@ -1,3 +1,5 @@
+import { retailSchemaSql } from "../../retail/schema";
+import { financeSchemaSql, financeOperationsSql } from "../../finance/schema";
 /**
  * Static migration manifest for expo-sqlite / Drizzle useMigrations().
  */
@@ -217,9 +219,30 @@ export const migrations: DrizzleMigrations = {
         tag: "0000_initial_schema",
         breakpoints: true,
       },
+      {
+        idx: 1,
+        when: 1793275200000,
+        tag: "0001_financial_ledger",
+        breakpoints: true,
+      },
+      {
+        idx: 2,
+        when: 1793404800000,
+        tag: "0002_ledger_operations",
+        breakpoints: true,
+      },
+      {
+        idx: 3,
+        when: 1793404800001,
+        tag: "0003_retail_operations",
+        breakpoints: true,
+      },
     ],
   },
   migrations: {
     m0000: baseSchemaSql,
+    m0001: financeSchemaSql,
+    m0002: financeOperationsSql,
+    m0003: retailSchemaSql,
   },
 };
