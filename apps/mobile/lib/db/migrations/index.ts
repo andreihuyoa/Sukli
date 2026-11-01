@@ -16,6 +16,16 @@ export interface DrizzleMigrations {
   migrations: Record<string, string>;
 }
 
+// expo-sqlite's Drizzle migrator prepares each migration statement with
+// prepareSync(), so every top-level SQL statement needs a breakpoint. Keep
+// semicolons inside one-line trigger bodies intact by splitting only at
+// statement terminators followed by a new line.
+function addStatementBreakpoints(sql: string): string {
+  return sql
+    .trim()
+    .replace(/;[ \t]*(?:\r?\n[ \t]*)+(?=\S)/g, ";\n--> statement-breakpoint\n");
+}
+
 export const baseSchemaSql = `
 CREATE TABLE IF NOT EXISTS \`users\` (
   \`id\`            TEXT PRIMARY KEY NOT NULL,
@@ -240,9 +250,9 @@ export const migrations: DrizzleMigrations = {
     ],
   },
   migrations: {
-    m0000: baseSchemaSql,
-    m0001: financeSchemaSql,
-    m0002: financeOperationsSql,
-    m0003: retailSchemaSql,
+    m0000: addStatementBreakpoints(baseSchemaSql),
+    m0001: addStatementBreakpoints(financeSchemaSql),
+    m0002: addStatementBreakpoints(financeOperationsSql),
+    m0003: addStatementBreakpoints(retailSchemaSql),
   },
 };
