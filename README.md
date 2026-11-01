@@ -1,5 +1,7 @@
 # Sukli
 
+> Current direction: [approved replanning](docs/replanning.md) and [Phase 1 progress](docs/phase-1-progress.md). The financial-ledger pilot is incomplete; keep paper records until closing, recovery, and device acceptance pass. The architecture and expansion proposals below are historical and do not describe the active implementation scope.
+
 Offline-first store management for **sari-sari** (neighborhood convenience) stores in the Philippines: inventory, sales, suppliers, simple insights, and smart restocking hints that work on low-end Android devices with unreliable connectivity.
 
 ## Stack (monorepo)
