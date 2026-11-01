@@ -10,6 +10,7 @@ const out = mkdtempSync(path.join(tmpdir(), "sukli-finance-"));
 try {
   execFileSync(process.execPath, [
     require.resolve("typescript/bin/tsc"),
+    "--ignoreConfig",
     "--target",
     "es2022",
     "--module",
