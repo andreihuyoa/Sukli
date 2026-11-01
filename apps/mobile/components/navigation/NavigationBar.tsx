@@ -29,34 +29,15 @@ const TABS: readonly {
 }[] = [
   {
     key: "index",
-    label: "Home",
+    label: "Record",
     icon: "home_app_logo",
     sf: { default: "house", selected: "house.fill" },
   },
   {
-    key: "inventory",
-    label: "Stock",
-    icon: "inventory_2",
-    sf: { default: "shippingbox", selected: "shippingbox.fill" },
-  },
-  {
     key: "sales",
-    label: "Sales",
+    label: "Products",
     icon: "point_of_sale",
     sf: { default: "cart", selected: "cart.fill" },
-  },
-
-  {
-    key: "vendors",
-    label: "Vendors",
-    icon: "local_shipping",
-    sf: { default: "truck.box", selected: "truck.box.fill" },
-  },
-  {
-    key: "stats",
-    label: "Stats",
-    icon: "analytics",
-    sf: { default: "chart.bar", selected: "chart.bar.fill" },
   },
 ];
 
@@ -89,6 +70,9 @@ export function TabsNavigator() {
         animation: "shift",
       }}
     >
+      {["inventory", "vendors", "stats"].map((name) => (
+        <Tabs.Screen key={name} name={name} options={{ href: null }} />
+      ))}
       {TABS.map((tab) => (
         <Tabs.Screen
           key={tab.key}
