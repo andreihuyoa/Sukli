@@ -1,3 +1,5 @@
+import { AccessGate } from "@/components/security/AccessGate";
+import { RecoveryContext } from "@/lib/recovery/context";
 import { getDb } from "@/lib/db/client";
 import { migrations } from "@/lib/db/migrations";
 import { ensureDatabaseCompatibility } from "@/lib/db/setup";
@@ -16,7 +18,7 @@ import {
 import { useMigrations } from "drizzle-orm/expo-sqlite/migrator";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Text, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -25,6 +27,7 @@ import "../global.css";
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
+  const [generation, setGeneration] = useState(0);
   const [fontsLoaded, fontError] = useFonts({
     NotoSans_400Regular,
     NotoSans_500Medium,
@@ -83,19 +86,23 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
-        <Stack screenOptions={{ headerShown: false }}>
-          <Stack.Screen name="onboarding" />
-          <Stack.Screen name="(tabs)" />
-          <Stack.Screen
-            name="settings"
-            options={{
-              gestureEnabled: true,
-              fullScreenGestureEnabled: true,
-              animation: "slide_from_right",
-            }}
-          />
-          <Stack.Screen name="smart-restock" />
-        </Stack>
+        <RecoveryContext.Provider value={() => setGeneration((v) => v + 1)}>
+          <AccessGate key={generation}>
+            <Stack screenOptions={{ headerShown: false }}>
+              <Stack.Screen name="onboarding" />
+              <Stack.Screen name="(tabs)" />
+              <Stack.Screen
+                name="settings"
+                options={{
+                  gestureEnabled: true,
+                  fullScreenGestureEnabled: true,
+                  animation: "slide_from_right",
+                }}
+              />
+              <Stack.Screen name="smart-restock" />
+            </Stack>
+          </AccessGate>
+        </RecoveryContext.Provider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );
