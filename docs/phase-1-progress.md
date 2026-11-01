@@ -13,7 +13,7 @@ Updated 1 November 2026. Approved scope: [replanning.md](replanning.md).
 - Optional OS device authentication at launch/after five minutes away, with a privacy overlay that preserves the mounted app during switching.
 - Destructive reset and unfinished legacy prototype navigation removed.
 
-Expo SDK 58 and the required recovery/security packages are installed through pnpm. The combined app passes TypeScript and Expo lint checks. Native device behavior still needs acceptance testing.
+Expo SDK 58 and the required recovery/security packages are installed through pnpm. The combined app passes TypeScript and Expo lint checks. An iOS simulator pilot passed; physical store-device acceptance remains open.
 
 ## Phase 2 — implemented product pilot
 
@@ -31,6 +31,7 @@ Dedicated counter hardware, scanners, keypads, printers, automatic cloud backups
 
 ## Validation
 
+- `pnpm --filter @sukli/mobile test:migrations`: applies all four actual Expo/Drizzle migration strings statement by statement to fresh SQLite and verifies finance/retail tables and immutable-record triggers. This was added after simulator launch exposed missing statement breakpoints.
 - `node apps/mobile/scripts/test-finance.cjs`: actual isolated SQLite tests for transactions, transfer conservation, reversals, reconciliation, atomic close, history, retries, rollback and persisted records.
 - `node apps/mobile/scripts/test-retail.cjs`: actual isolated SQLite tests for quantities, prices/costs, utang and repayment accounting, stock, checkout rollback, retries, closing and draft persistence.
 - `node apps/mobile/scripts/test-recovery.cjs`: real AES-GCM with mocked native file/secure-store/SQLite boundaries; checks wrong keys, tampering, replacement, safety copies and incompatible-schema rejection. These are contract tests, not proof of native export/restore behavior.
@@ -38,6 +39,12 @@ Dedicated counter hardware, scanners, keypads, printers, automatic cloud backups
 - Expo exported both iOS and Android bundles and their assets successfully. This verifies bundling, not device operation.
 - The Expo dependency check reported no package-version mismatches. Online Expo Doctor checks for `exp.host` and the React Native Directory could not complete in the agent's environment.
 
+### iPhone 18 Pro simulator, iOS 27.2
+
+With disposable test records, the app completed onboarding; opening service and product cash; cash-in, cash-out and load; Ice stock receipt and sale; utang and partial repayment; balance observations and an explicit adjustment; transfer; linked reversal; and all-account daily close. The close blocked another service posting. Force-quit and relaunch retained balances, history and closed-day state. A reversal left expected Services Cash negative; closing recorded the resulting discrepancy against a nonnegative observed cash count.
+
+Encrypted export, restore and optional device lock were stopped at iOS passcode authentication. No recovery key was exposed, and those native flows remain unverified. The existing ignored `apps/mobile/ios` tree was generated before SDK 58; a clean Expo prebuild was needed for the simulator build. The original native tree and local environment file were restored after testing.
+
 Still required before replacing paper: observe busy-period entry and closing with the owner; test physical phone Expo Go/release behavior, provider switching/process termination, OS authentication, off-phone sharing and restoration on another installation; validate catalogue units and opening debts; complete the seven-day pilot. Keep paper records through these acceptance gates.
 
-Existing onboarding, layout, styling and generated-router edits are preserved as uncommitted changes. Implementation commits are kept on the local `codex/sukli-phased-implementation` branch; no push has been made.
+Existing onboarding, layout, styling and generated-router edits are preserved as uncommitted changes. Implementation commits are kept on the local `refactor/sukli-phased-reimplementation` branch; no push has been made.
