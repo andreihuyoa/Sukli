@@ -1,10 +1,9 @@
 import { AppIcon, type AppIconName } from "@/components/ui/AppIcon";
-import type { BottomTabBarProps } from "expo-router/build/react-navigation/bottom-tabs";
 import { BlurView } from "expo-blur";
 import { isGlassEffectAPIAvailable } from "expo-glass-effect";
 import { Tabs } from "expo-router";
 import { NativeTabs, NativeTabTrigger } from "expo-router/unstable-native-tabs";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ComponentProps } from "react";
 import {
   LayoutChangeEvent,
   Platform,
@@ -20,6 +19,9 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const TABS_CONTAINER_PADDING = 5;
+type BottomTabBarProps = Parameters<
+  NonNullable<ComponentProps<typeof Tabs>["tabBar"]>
+>[0];
 
 const TABS: readonly {
   key: string;
@@ -177,7 +179,7 @@ const NavigationTabItem: React.FC<NavigationTabItemProps> = ({
  * @param navigation - The navigation object.
  * @returns The navigation bar.
  */
-export function NavigationBar({ state, navigation }: BottomTabBarProps) {
+export function NavigationBar({ state, navigateToTab }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const bottomInset = Math.max(insets.bottom);
   const blurViewFallback = Platform.OS === "android";
@@ -264,7 +266,7 @@ export function NavigationBar({ state, navigation }: BottomTabBarProps) {
             chipSize={chipSize}
             chipRadius={chipRadius}
             iconSize={iconSize}
-            onPress={() => navigation.navigate(route.name)}
+            onPress={() => navigateToTab(route.key)}
             onLayout={handleTabLayout(index)}
           />
         );

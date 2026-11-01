@@ -254,15 +254,15 @@ For multi-phase delivery (plan → build → test → ship), you can use a struc
 ## Local development
 
 ```bash
-npm install
-npm run mobile:start
+pnpm install
+pnpm run mobile:start
 ```
 
 Run backend (MySQL required):
 
 ```bash
 cp apps/backend/.env.example apps/backend/.env
-npm run backend:dev
+pnpm run backend:dev
 ```
 
 Backend health endpoint:

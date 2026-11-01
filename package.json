@@ -7,11 +7,11 @@
     "packages/*"
   ],
   "scripts": {
-    "mobile:start": "npm run -w @sukli/mobile start",
-    "mobile:lint": "npm run -w @sukli/mobile lint",
-    "backend:dev": "npm run -w @sukli/backend dev",
-    "backend:build": "npm run -w @sukli/backend build",
-    "backend:start": "npm run -w @sukli/backend start",
+    "mobile:start": "pnpm --filter @sukli/mobile start",
+    "mobile:lint": "pnpm --filter @sukli/mobile lint",
+    "backend:dev": "pnpm --filter @sukli/backend dev",
+    "backend:build": "pnpm --filter @sukli/backend build",
+    "backend:start": "pnpm --filter @sukli/backend start",
     "prepare": "husky"
   },
   "lint-staged": {
@@ -19,7 +19,7 @@
   },
   "devDependencies": {
     "eslint-config-prettier": "^10.1.8",
-    "expo-router": "~57.0.8",
+    "expo-router": "~58.0.29",
     "husky": "^9.1.7",
     "lint-staged": "^16.4.0",
     "prettier": "3.8.1"

@@ -20,23 +20,29 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v6
 
-      - name: Setup Node.js
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12
+          run_install: false
+
+      - name: Enable pnpm cache
         uses: actions/setup-node@v6
         with:
           node-version: "22"
-          cache: "npm"
-          cache-dependency-path: package-lock.json
+          cache: "pnpm"
+          cache-dependency-path: pnpm-lock.yaml
 
       - name: Install dependencies
         env:
           HUSKY: 0
-        run: npm ci
+        run: pnpm install --frozen-lockfile
 
       - name: Lint mobile (Expo)
-        run: npm run mobile:lint
+        run: pnpm run mobile:lint
 
       - name: Typecheck mobile
-        run: npm run -w @sukli/mobile typecheck
+        run: pnpm --filter @sukli/mobile typecheck
 
       - name: Check variables
         run: |
