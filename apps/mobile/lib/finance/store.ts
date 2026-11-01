@@ -66,27 +66,53 @@ export class LedgerStore {
     );
   }
   hasCashOpeningBalance(): boolean {
-    return !!this.sql.getFirstSync(
-      "SELECT id FROM ledger_drafts WHERE id='cash-opening-confirmed'"
-    );
+    return this.hasOpeningBalance("services-cash");
   }
   setCashOpeningBalance(opening: number) {
+    this.setOpeningBalance("services-cash", opening);
+  }
+  hasProductsCashOpeningBalance(): boolean {
+    return this.hasOpeningBalance("products-cash");
+  }
+  setProductsCashOpeningBalance(opening: number) {
+    this.setOpeningBalance("products-cash", opening);
+  }
+  private hasOpeningBalance(accountId: "services-cash" | "products-cash") {
+    return !!this.sql.getFirstSync(
+      "SELECT id FROM ledger_drafts WHERE id=?",
+      `${accountId}-opening-confirmed`
+    );
+  }
+  private setOpeningBalance(
+    accountId: "services-cash" | "products-cash",
+    opening: number
+  ) {
     assertMoney(opening);
     this.sql.withTransactionSync(() => {
+      if (this.hasOpeningBalance(accountId))
+        throw new Error("Opening cash cannot change after confirmation.");
       if (
         this.sql.getFirstSync(
-          "SELECT id FROM money_movements WHERE account_id='services-cash' LIMIT 1"
-        )
+          "SELECT id FROM money_movements WHERE account_id=? LIMIT 1",
+          accountId
+        ) ||
+        this.sql.getFirstSync(
+          "SELECT id FROM balance_checks WHERE account_id=? LIMIT 1",
+          accountId
+        ) ||
+        this.sql.getFirstSync("SELECT id FROM day_closes LIMIT 1")
       )
         throw new Error(
-          "Opening cash cannot change after recording transactions."
+          "Opening cash cannot change after recording transactions, balance checks or a daily close."
         );
       this.sql.runSync(
-        "UPDATE money_accounts SET opening_centavos=? WHERE id='services-cash'",
-        opening
+        "UPDATE money_accounts SET opening_centavos=? WHERE id=?",
+        opening,
+        accountId
       );
       this.sql.runSync(
-        "INSERT OR IGNORE INTO ledger_drafts(id,value) VALUES('cash-opening-confirmed','true')"
+        "INSERT INTO ledger_drafts(id,value) VALUES(?,'true')",
+        `${accountId}-opening-confirmed`
       );
     });
   }

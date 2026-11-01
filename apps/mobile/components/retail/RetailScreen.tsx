@@ -4,7 +4,11 @@ import {
   formatMoney,
   parseMoney,
 } from "@/lib/finance/calculations";
-import { listAccounts } from "@/lib/finance/repository";
+import {
+  hasProductsCashOpeningBalance,
+  listAccounts,
+  setProductsCashOpeningBalance,
+} from "@/lib/finance/repository";
 import { retailStore } from "@/lib/retail/repository";
 import {
   displayQuantity,
@@ -106,6 +110,7 @@ function snapshot() {
     products: store.products(),
     customers: store.customers(),
     accounts: listAccounts(),
+    productsCashOpeningConfirmed: hasProductsCashOpeningBalance(),
     summary: store.summary(businessDate(Date.now())),
     sales: store.saleHistory(),
     stocks: store.stockHistory(),
@@ -171,6 +176,7 @@ export default function RetailScreen() {
   const [price, setPrice] = useState("");
   const [cost, setCost] = useState("");
   const [opening, setOpening] = useState("0");
+  const [productsCashOpening, setProductsCashOpening] = useState("");
   const [threshold, setThreshold] = useState("0");
   const [tracking, setTracking] = useState(true);
   const [favorite, setFavorite] = useState(false);
@@ -322,6 +328,31 @@ export default function RetailScreen() {
           Local pilot. Validate prices, units and stock with the store before
           live use.
         </Text>
+        {!data.productsCashOpeningConfirmed ? (
+          <View style={s.field}>
+            <Text style={s.label}>
+              Count Products Cash before the first sale
+            </Text>
+            <Field
+              label="Starting Products Cash (₱)"
+              value={productsCashOpening}
+              onChangeText={setProductsCashOpening}
+              decimal
+            />
+            <Button
+              label="Confirm starting cash"
+              onPress={() =>
+                run(
+                  () =>
+                    setProductsCashOpeningBalance(
+                      parseMoney(productsCashOpening)
+                    ),
+                  () => setProductsCashOpening("")
+                )
+              }
+            />
+          </View>
+        ) : null}
         <View style={s.wrap}>
           {["Sell", "Stock", "Utang", "Today"].map((t) => (
             <Button

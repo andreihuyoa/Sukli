@@ -57,6 +57,20 @@ try {
     },
   };
   const store = new RetailStore(adapter);
+  assert.throws(
+    () =>
+      store.checkout({
+        id: "before-cash-opening",
+        lines: [{ productId: "ice-piece", quantity: 1 }],
+        paid: 500,
+        accountId: "products-cash",
+        customerId: null,
+      }),
+    /starting Products Cash/
+  );
+  db.prepare(
+    "INSERT INTO ledger_drafts(id,value) VALUES('products-cash-opening-confirmed','true')"
+  ).run();
   const product = {
     id: "rice",
     name: "Rice",

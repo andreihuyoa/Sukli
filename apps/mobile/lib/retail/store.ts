@@ -252,6 +252,14 @@ export class RetailStore {
       ids.add(l.productId);
     }
     this.event(input.id, "sale", input, (now) => {
+      if (
+        !this.sql.getFirstSync(
+          "SELECT id FROM ledger_drafts WHERE id='products-cash-opening-confirmed'"
+        )
+      )
+        throw new Error(
+          "Confirm starting Products Cash before the first sale."
+        );
       const lines = input.lines.map((line) => {
         const p = this.sql.getFirstSync<Product>(
           "SELECT * FROM retail_products WHERE id=?",
@@ -364,6 +372,12 @@ export class RetailStore {
     assertMoney(input.amount);
     if (!input.amount) throw new Error("Repayment must be greater than zero.");
     this.event(input.id, "repayment", input, (now) => {
+      if (
+        !this.sql.getFirstSync(
+          "SELECT id FROM ledger_drafts WHERE id='products-cash-opening-confirmed'"
+        )
+      )
+        throw new Error("Confirm starting Products Cash before repayments.");
       const customer = this.customers().find((c) => c.id === input.customerId);
       if (!customer) throw new Error("Customer not found.");
       if (input.amount > customer.balance_centavos)

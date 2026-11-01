@@ -24,6 +24,10 @@ export const clearDraft = () => store().clearDraft();
 export const setCashOpeningBalance = (opening: number) =>
   store().setCashOpeningBalance(opening);
 export const hasCashOpeningBalance = () => store().hasCashOpeningBalance();
+export const setProductsCashOpeningBalance = (opening: number) =>
+  store().setProductsCashOpeningBalance(opening);
+export const hasProductsCashOpeningBalance = () =>
+  store().hasProductsCashOpeningBalance();
 
 export const transfer = (input: TransferInput) => store().transfer(input);
 export const reverseService = (input: {
