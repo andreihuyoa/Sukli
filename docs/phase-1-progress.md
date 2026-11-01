@@ -35,6 +35,7 @@ Dedicated counter hardware, scanners, keypads, printers, automatic cloud backups
 - `node apps/mobile/scripts/test-retail.cjs`: actual isolated SQLite tests for quantities, prices/costs, utang and repayment accounting, stock, checkout rollback, retries, closing and draft persistence.
 - `node apps/mobile/scripts/test-recovery.cjs`: real AES-GCM with mocked native file/secure-store/SQLite boundaries; checks wrong keys, tampering, replacement, safety copies and incompatible-schema rejection. These are contract tests, not proof of native export/restore behavior.
 - `pnpm --filter @sukli/mobile typecheck` and `pnpm --filter @sukli/mobile lint` pass after the SDK 58 upgrade.
+- Expo exported both iOS and Android bundles and their assets successfully. This verifies bundling, not device operation.
 - The Expo dependency check reported no package-version mismatches. Online Expo Doctor checks for `exp.host` and the React Native Directory could not complete in the agent's environment.
 
 Still required before replacing paper: observe busy-period entry and closing with the owner; test physical phone Expo Go/release behavior, provider switching/process termination, OS authentication, off-phone sharing and restoration on another installation; validate catalogue units and opening debts; complete the seven-day pilot. Keep paper records through these acceptance gates.
