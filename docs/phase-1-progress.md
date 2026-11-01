@@ -1,6 +1,6 @@
 # Delivery progress
 
-Updated 31 October 2026. Approved scope: [replanning.md](replanning.md).
+Updated 1 November 2026. Approved scope: [replanning.md](replanning.md).
 
 ## Phase 1 — implemented in source, device acceptance pending
 
@@ -13,7 +13,7 @@ Updated 31 October 2026. Approved scope: [replanning.md](replanning.md).
 - Optional OS device authentication at launch/after five minutes away, with a privacy overlay that preserves the mounted app during switching.
 - Destructive reset and unfinished legacy prototype navigation removed.
 
-Recovery/security native packages are part of the concurrent SDK 58 upgrade. Do not treat the combined app as verified until dependency installation, type checks and native tests pass.
+Expo SDK 58 and the required recovery/security packages are installed through pnpm. The combined app passes TypeScript and Expo lint checks. Native device behavior still needs acceptance testing.
 
 ## Phase 2 — implemented product pilot
 
@@ -34,8 +34,9 @@ Dedicated counter hardware, scanners, keypads, printers, automatic cloud backups
 - `node apps/mobile/scripts/test-finance.cjs`: actual isolated SQLite tests for transactions, transfer conservation, reversals, reconciliation, atomic close, history, retries, rollback and persisted records.
 - `node apps/mobile/scripts/test-retail.cjs`: actual isolated SQLite tests for quantities, prices/costs, utang and repayment accounting, stock, checkout rollback, retries, closing and draft persistence.
 - `node apps/mobile/scripts/test-recovery.cjs`: real AES-GCM with mocked native file/secure-store/SQLite boundaries; checks wrong keys, tampering, replacement, safety copies and incompatible-schema rejection. These are contract tests, not proof of native export/restore behavior.
-- Targeted feature lint passes. Combined dependency/type/Expo compatibility verification belongs to the SDK upgrade integration.
+- `pnpm --filter @sukli/mobile typecheck` and `pnpm --filter @sukli/mobile lint` pass after the SDK 58 upgrade.
+- The Expo dependency check reported no package-version mismatches. Online Expo Doctor checks for `exp.host` and the React Native Directory could not complete in the agent's environment.
 
 Still required before replacing paper: observe busy-period entry and closing with the owner; test physical phone Expo Go/release behavior, provider switching/process termination, OS authentication, off-phone sharing and restoration on another installation; validate catalogue units and opening debts; complete the seven-day pilot. Keep paper records through these acceptance gates.
 
-Existing user changes are preserved. Implementation commits are kept on the local `codex/sukli-phased-implementation` branch; no push has been made.
+Existing onboarding, layout, styling and generated-router edits are preserved as uncommitted changes. Implementation commits are kept on the local `codex/sukli-phased-implementation` branch; no push has been made.
