@@ -12,7 +12,8 @@
     "test:finance": "node scripts/test-finance.cjs",
     "test:retail": "node scripts/test-retail.cjs",
     "test:recovery": "node scripts/test-recovery.cjs",
-    "test:migrations": "node scripts/test-migrations.cjs"
+    "test:migrations": "node scripts/test-migrations.cjs",
+    "test:catalog": "node scripts/test-catalog.cjs"
   },
   "dependencies": {
     "@expo-google-fonts/noto-sans": "^0.4.2",
