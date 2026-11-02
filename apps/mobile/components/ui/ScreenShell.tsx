@@ -1,3 +1,4 @@
+import { theme } from "@/components/companion/theme";
 import type { ReactNode } from "react";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -40,6 +41,7 @@ export function ScreenShell({
       <View
         className="flex-1 bg-background"
         style={{
+          backgroundColor: theme.bg,
           paddingTop,
           paddingBottom,
           paddingHorizontal: horizontalPadding,
@@ -51,7 +53,7 @@ export function ScreenShell({
   }
 
   return (
-    <View className="flex-1 bg-background">
+    <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <ScrollView
         className="flex-1"
         contentContainerStyle={{ paddingTop, paddingBottom }}

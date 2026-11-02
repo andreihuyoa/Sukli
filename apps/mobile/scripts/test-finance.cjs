@@ -69,14 +69,55 @@ try {
     referenceSuffix: "0012",
   };
   ledger.createAccount("gcash", "GCash", 500000);
-  const edit = {id:"account-edit",accountId:"gcash",name:"GCash Renamed",observed:500000,note:""};
-  assert.throws(()=>ledger.updateAccount({...edit,observed:500100}), /Explain/);
-  assert.equal(ledger.listAccounts().find(a=>a.id==="gcash").name,"GCash");
-  assert.equal(ledger.listOperations().some(o=>o.id===edit.id),false);
+  const edit = {
+    id: "account-edit",
+    accountId: "gcash",
+    name: "GCash Renamed",
+    observed: 500000,
+    note: "",
+  };
+  assert.throws(
+    () => ledger.updateAccount({ ...edit, observed: 500100 }),
+    /Explain/
+  );
+  assert.equal(
+    ledger.listAccounts().find((a) => a.id === "gcash").name,
+    "GCash"
+  );
+  assert.equal(
+    ledger.listOperations().some((o) => o.id === edit.id),
+    false
+  );
   ledger.updateAccount(edit);
   ledger.updateAccount(edit);
-  assert.equal(ledger.listAccounts().find(a=>a.id==="gcash").name,"GCash Renamed");
-  assert.throws(()=>ledger.updateAccount({...edit,observed:500001}),/different/);
+  ledger.updateAccount({
+    ...edit,
+    id: "account-count",
+    observed: 500050,
+    note: "Counted cash",
+  });
+  const correction = ledger.listChecks().find((c) => c.id === "account-count");
+  assert.equal(correction.difference_centavos, 50);
+  assert.equal(correction.note, "Counted cash");
+  assert.equal(
+    ledger.listAccounts().find((a) => a.id === "gcash").balance_centavos,
+    500050
+  );
+  ledger.updateAccount({
+    ...edit,
+    id: "account-count-reset",
+    observed: 500000,
+    note: "Restore test float",
+  });
+
+  assert.equal(
+    ledger.listAccounts().find((a) => a.id === "gcash").name,
+    "GCash Renamed"
+  );
+  assert.throws(
+    () => ledger.updateAccount({ ...edit, observed: 500001 }),
+    /different/
+  );
 
   assert.throws(() => ledger.completeService(input), /opening/);
   ledger.setCashOpeningBalance(200000);

@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useFocusEffect } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
 import {
   Alert,
   AppState,
@@ -9,6 +10,8 @@ import {
   StyleSheet,
 } from "react-native";
 import { createLocalId } from "@/lib/db/id";
+import { MoneyInput } from "@/components/companion/MoneyInput";
+import { theme } from "@/components/companion/theme";
 import {
   formatMoney,
   parseMoney,
@@ -31,6 +34,11 @@ import {
 type Props = { onChanged?: () => void };
 export function Operations({ onChanged }: Props) {
   const [, setVersion] = useState(0);
+  useFocusEffect(
+    useCallback(() => {
+      setVersion((v) => v + 1);
+    }, [])
+  );
   const [mode, setMode] = useState<"transfer" | "check" | "close" | "history">(
     "check"
   );
@@ -182,11 +190,10 @@ export function Operations({ onChanged }: Props) {
           {accountChoices(from, setFrom)}
           <Text style={s.label}>To account</Text>
           {accountChoices(to, setTo)}
-          <Input
+          <MoneyInput
             label="Amount moved (₱)"
             value={amount}
-            onChange={setAmount}
-            numeric
+            onChangeText={setAmount}
           />
           <Input label="Transfer note" value={note} onChange={setNote} />
           <Text style={s.body}>
@@ -226,11 +233,10 @@ export function Operations({ onChanged }: Props) {
               accounts.find((a) => a.id === from)?.balance_centavos ?? 0
             )}
           </Text>
-          <Input
+          <MoneyInput
             label="Observed balance (₱)"
             value={amount}
-            onChange={setAmount}
-            numeric
+            onChangeText={setAmount}
           />
           <Input
             label="Check note / explanation of difference"
@@ -308,11 +314,10 @@ export function Operations({ onChanged }: Props) {
               <Text style={s.money}>
                 {a.name} · expected {formatMoney(a.balance_centavos)}
               </Text>
-              <Input
+              <MoneyInput
                 label={`${a.name}: observed amount (₱)`}
                 value={observed[a.id] ?? ""}
-                onChange={(v) => setObserved((p) => ({ ...p, [a.id]: v }))}
-                numeric
+                onChangeText={(v) => setObserved((p) => ({ ...p, [a.id]: v }))}
               />
             </View>
           ))}
@@ -520,16 +525,16 @@ const s = StyleSheet.create({
   summaryLabel: { flex: 1 },
   panel: {
     gap: 16,
-    padding: 16,
-    backgroundColor: "#fff",
+    padding: 18,
+    backgroundColor: theme.surface,
     borderWidth: 1,
-    borderColor: "#d9ddd7",
-    borderRadius: 8,
+    borderColor: theme.line,
+    borderRadius: 16,
   },
-  title: { fontSize: 22, fontFamily: "NotoSans_600SemiBold", color: "#18251d" },
-  label: { fontSize: 15, fontFamily: "NotoSans_600SemiBold", color: "#18251d" },
-  body: { fontSize: 15, lineHeight: 22, color: "#404b43" },
-  money: { fontSize: 17, fontVariant: ["tabular-nums"], color: "#18251d" },
+  title: { fontSize: 22, fontFamily: "NotoSans_600SemiBold", color: theme.ink },
+  label: { fontSize: 15, fontFamily: "NotoSans_600SemiBold", color: theme.ink },
+  body: { fontSize: 15, lineHeight: 22, color: theme.muted },
+  money: { fontSize: 17, fontVariant: ["tabular-nums"], color: theme.ink },
   choices: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -541,23 +546,23 @@ const s = StyleSheet.create({
     justifyContent: "center",
     padding: 12,
     borderWidth: 1,
-    borderColor: "#8e998e",
-    borderRadius: 6,
+    borderColor: theme.line,
+    borderRadius: 14,
   },
-  buttonText: { fontSize: 15, color: "#18251d" },
-  selected: { backgroundColor: "#e1ece2", borderColor: "#325c3a" },
+  buttonText: { fontSize: 15, color: theme.ink },
+  selected: { backgroundColor: theme.mint, borderColor: theme.green },
   disabled: { opacity: 0.5 },
   field: { gap: 8 },
   input: {
     minHeight: 48,
     padding: 12,
     borderWidth: 1,
-    borderColor: "#8e998e",
-    borderRadius: 6,
+    borderColor: theme.line,
+    borderRadius: 14,
     fontSize: 17,
-    color: "#18251d",
+    color: theme.ink,
   },
-  message: { fontSize: 15, lineHeight: 22, color: "#7f291d" },
+  message: { fontSize: 15, lineHeight: 22, color: theme.danger },
   row: {
     gap: 8,
     paddingVertical: 12,
