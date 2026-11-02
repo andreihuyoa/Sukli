@@ -1,3 +1,4 @@
+import { useSystemReducedMotion } from "@/components/companion/Motion";
 import { AccessGate } from "@/components/security/AccessGate";
 import { RecoveryContext } from "@/lib/recovery/context";
 import { getDb } from "@/lib/db/client";
@@ -27,6 +28,7 @@ import "../global.css";
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
+  const reducedMotion = useSystemReducedMotion();
   const [generation, setGeneration] = useState(0);
   const [fontsLoaded, fontError] = useFonts({
     NotoSans_400Regular,
@@ -88,7 +90,14 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <RecoveryContext.Provider value={() => setGeneration((v) => v + 1)}>
           <AccessGate key={generation}>
-            <Stack screenOptions={{ headerShown: false }}>
+            <Stack
+              screenOptions={{
+                headerShown: false,
+                animation: reducedMotion ? "none" : "slide_from_right",
+                gestureEnabled: true,
+                contentStyle: { backgroundColor: "#F4F8F5" },
+              }}
+            >
               <Stack.Screen name="onboarding" />
               <Stack.Screen name="(tabs)" />
               <Stack.Screen
@@ -96,7 +105,7 @@ export default function RootLayout() {
                 options={{
                   gestureEnabled: true,
                   fullScreenGestureEnabled: true,
-                  animation: "slide_from_right",
+                  animation: reducedMotion ? "none" : "slide_from_right",
                 }}
               />
               <Stack.Screen name="smart-restock" />
