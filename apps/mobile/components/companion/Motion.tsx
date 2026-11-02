@@ -61,6 +61,7 @@ export function MotionPressable({
   return (
     <Animated.View style={animated}>
       <Pressable
+        accessibilityRole="button"
         {...props}
         onPressIn={(e) => {
           y.set(
