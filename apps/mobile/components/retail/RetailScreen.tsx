@@ -1,3 +1,4 @@
+import { useFocusEffect } from "expo-router";
 import { createLocalId } from "@/lib/db/id";
 import {
   businessDate,
@@ -16,7 +17,7 @@ import {
   quantityTotal,
   type Unit,
 } from "@/lib/retail/store";
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import {
   Alert,
   AppState,
@@ -27,19 +28,44 @@ import {
   TextInput,
   View,
 } from "react-native";
+import {
+  CalendarDays,
+  Heart,
+  Plus,
+  Search,
+  ShoppingBasket,
+} from "lucide-react-native";
+import { MotionPressable, Notice, Sheet } from "@/components/companion/Motion";
+import { MoneyInput } from "@/components/companion/MoneyInput";
+import { theme } from "@/components/companion/theme";
+import { SegmentedControl } from "@/components/companion/SegmentedControl";
+import { AnimatedMoney } from "@/components/companion/AnimatedMoney";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 const money = (v: number) => formatMoney(v);
+type RetailTab = "Sell" | "Stock" | "Utang" | "Today";
+const retailTabs: readonly { value: RetailTab; label: string }[] = [
+  { value: "Sell", label: "Sell" },
+  { value: "Stock", label: "Stock" },
+  { value: "Utang", label: "Utang" },
+  { value: "Today", label: "Today" },
+];
 function Field({
   label,
   value,
   onChangeText,
   decimal = false,
+  currency = false,
 }: {
   label: string;
   value: string;
   onChangeText: (s: string) => void;
   decimal?: boolean;
+  currency?: boolean;
 }) {
+  if (currency)
+    return (
+      <MoneyInput label={label} value={value} onChangeText={onChangeText} />
+    );
   return (
     <View style={s.field}>
       <Text style={s.label}>{label}</Text>
@@ -57,20 +83,25 @@ function Button({
   label,
   onPress,
   selected = false,
+  icon,
+  compact = false,
 }: {
   label: string;
   onPress: () => void;
   selected?: boolean;
+  icon?: React.ReactNode;
+  compact?: boolean;
 }) {
   return (
-    <Pressable
+    <MotionPressable
       accessibilityRole="button"
       accessibilityState={{ selected }}
       onPress={onPress}
-      style={[s.button, selected && s.selected]}
+      style={[s.button, compact && s.compactButton, selected && s.selected]}
     >
+      {icon}
       <Text style={s.buttonText}>{label}</Text>
-    </Pressable>
+    </MotionPressable>
   );
 }
 function Check({
@@ -95,11 +126,23 @@ function Check({
     </Pressable>
   );
 }
-function Row({ label, value }: { label: string; value: string }) {
+function Row({
+  label,
+  value,
+  animatedValue,
+}: {
+  label: string;
+  value: string;
+  animatedValue?: number;
+}) {
   return (
     <View style={s.row}>
       <Text style={[s.body, s.flex]}>{label}</Text>
-      <Text style={s.amount}>{value}</Text>
+      {animatedValue === undefined ? (
+        <Text style={s.amount}>{value}</Text>
+      ) : (
+        <AnimatedMoney value={animatedValue} style={s.amount} />
+      )}
     </View>
   );
 }
@@ -157,12 +200,16 @@ function initialCart() {
 export default function RetailScreen() {
   const inset = useSafeAreaInsets();
   const [data, setData] = useState(snapshot);
-  const [tab, setTab] = useState("Sell");
+  const [tab, setTab] = useState<RetailTab>("Sell");
   const [savedCart] = useState(initialCart);
   const [error, setError] = useState(savedCart.error);
   const [notice, setNotice] = useState("");
   const busy = useRef(false);
   const [query, setQuery] = useState("");
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
+  const [productLimit, setProductLimit] = useState(24);
+  const [paymentSheet, setPaymentSheet] = useState(false);
+  const [customerSheet, setCustomerSheet] = useState(false);
   const [cart, setCart] = useState<Record<string, string>>(savedCart.cart);
   const [saleId, setSaleId] = useState(savedCart.id);
   const [paid, setPaid] = useState(savedCart.paid);
@@ -195,6 +242,16 @@ export default function RetailScreen() {
   const [debtHistory, setDebtHistory] = useState<
     ReturnType<ReturnType<typeof retailStore>["customerHistory"]>
   >([]);
+  useFocusEffect(
+    useCallback(() => {
+      try {
+        setData(snapshot());
+        setPaymentConfirmed(false);
+      } catch {
+        setError("Could not refresh products.");
+      }
+    }, [])
+  );
   function refresh() {
     setData(snapshot());
   }
@@ -271,6 +328,10 @@ export default function RetailScreen() {
   const stockSelection = data.products.find((p) => p.id === stockProduct);
   const borrower = data.customers.find((c) => c.id === customer);
   const paymentAccounts = data.accounts.filter((a) => a.id !== "services-cash");
+  const saleProducts = data.products
+    .filter((p) => !favoritesOnly || p.favorite)
+    .filter((p) => p.name.toLowerCase().includes(query.toLowerCase()));
+  const visibleSaleProducts = saleProducts.slice(0, productLimit);
   function complete() {
     run(
       () => {
@@ -298,6 +359,7 @@ export default function RetailScreen() {
         setPaymentConfirmed(false);
         setStockOverride(false);
         setSaleId(createLocalId());
+        setPaymentSheet(false);
       }
     );
   }
@@ -322,22 +384,25 @@ export default function RetailScreen() {
       }}
     >
       <View style={s.content}>
-        <Text style={s.brand}>Sukli · Products</Text>
-        <Text style={s.title}>Sales, stock and utang</Text>
-        <Text style={s.secondary}>
-          Local pilot. Validate prices, units and stock with the store before
-          live use.
-        </Text>
+        <View style={s.topline}>
+          <View>
+            <Text style={s.brand}>SUKLI · TINDAHAN</Text>
+            <Text style={s.title}>Products</Text>
+          </View>
+          <View style={s.dayPill}>
+            <CalendarDays size={15} color={theme.green} />
+            <Text style={s.dayText}>{data.day}</Text>
+          </View>
+        </View>
         {!data.productsCashOpeningConfirmed ? (
           <View style={s.field}>
-            <Text style={s.label}>
-              Count Products Cash before the first sale
-            </Text>
+            <Text style={s.label}>Starting cash · count before first sale</Text>
             <Field
               label="Starting Products Cash (₱)"
               value={productsCashOpening}
               onChangeText={setProductsCashOpening}
               decimal
+              currency
             />
             <Button
               label="Confirm starting cash"
@@ -353,62 +418,128 @@ export default function RetailScreen() {
             />
           </View>
         ) : null}
-        <View style={s.wrap}>
-          {["Sell", "Stock", "Utang", "Today"].map((t) => (
-            <Button
-              key={t}
-              label={t}
-              selected={tab === t}
-              onPress={() => {
-                setTab(t);
-                setError("");
-                setNotice("");
-              }}
-            />
-          ))}
-        </View>
+        <SegmentedControl
+          options={retailTabs}
+          value={tab}
+          onChange={(next) => {
+            setTab(next);
+            setError("");
+            setNotice("");
+          }}
+        />
         {error ? (
           <Text accessibilityRole="alert" style={s.error}>
             {error}
           </Text>
         ) : null}
         {notice ? (
-          <Text accessibilityLiveRegion="polite" style={s.notice}>
-            {notice}
-          </Text>
+          <Notice message={notice} onDismiss={() => setNotice("")} />
         ) : null}
         {tab === "Sell" ? (
           <>
-            <Field
-              label="Search products"
-              value={query}
-              onChangeText={setQuery}
-            />
-            <View style={s.wrap}>
-              {data.products
-                .filter((p) =>
-                  p.name.toLowerCase().includes(query.toLowerCase())
-                )
-                .map((p) => (
-                  <Button
-                    key={p.id}
-                    label={`${p.favorite ? "★ " : ""}${p.name} · ${money(p.price_centavos)}${p.unit === "gram" ? "/kg" : `/${p.unit}`}`}
-                    onPress={() => {
-                      let current = 0;
-                      try {
-                        current = parseQuantity(cart[p.id] || "0", p.unit);
-                      } catch {}
-                      const next = current + (p.unit === "gram" ? 1000 : 1);
-                      editCart(
-                        p.id,
-                        String(p.unit === "gram" ? next / 1000 : next)
-                      );
-                    }}
-                  />
-                ))}
+            <View style={s.searchBox}>
+              <Search size={18} color={theme.muted} />
+              <TextInput
+                accessibilityLabel="Search products"
+                placeholder="Find an item"
+                placeholderTextColor={theme.muted}
+                value={query}
+                onChangeText={(value) => {
+                  setQuery(value);
+                  setProductLimit(24);
+                }}
+                style={s.searchInput}
+              />
             </View>
+            <View style={s.productHeader}>
+              <View>
+                <Text style={s.heading}>Quick sale</Text>
+                <Text style={s.secondary}>
+                  {Math.min(productLimit, saleProducts.length)} of{" "}
+                  {saleProducts.length} items
+                </Text>
+              </View>
+              <Button
+                compact
+                icon={
+                  <Heart
+                    size={16}
+                    color={favoritesOnly ? theme.green : theme.muted}
+                  />
+                }
+                label={favoritesOnly ? "Favorites" : "All items"}
+                selected={favoritesOnly}
+                onPress={() => {
+                  setFavoritesOnly(!favoritesOnly);
+                  setProductLimit(24);
+                }}
+              />
+            </View>
+            <View style={s.productList}>
+              {visibleSaleProducts.map((p) => (
+                <MotionPressable
+                  key={p.id}
+                  accessibilityRole="button"
+                  style={s.productCard}
+                  onPress={() => {
+                    let current = 0;
+                    try {
+                      current = parseQuantity(cart[p.id] || "0", p.unit);
+                    } catch {}
+                    const next = current + (p.unit === "gram" ? 1000 : 1);
+                    editCart(
+                      p.id,
+                      String(p.unit === "gram" ? next / 1000 : next)
+                    );
+                  }}
+                >
+                  <View style={s.productInfo}>
+                    <View style={s.productNameLine}>
+                      <Text style={s.productName}>{p.name}</Text>
+                      {p.favorite ? (
+                        <Heart
+                          size={14}
+                          fill={theme.green}
+                          color={theme.green}
+                        />
+                      ) : null}
+                    </View>
+                    <Text style={s.productMeta}>
+                      {money(p.price_centavos)} /{" "}
+                      {p.unit === "gram" ? "kg" : p.unit}
+                      {p.track_stock
+                        ? ` · ${displayQuantity(p.stock_base, p.unit)} in stock`
+                        : ""}
+                    </Text>
+                  </View>
+                  <View style={s.addCircle}>
+                    <Plus size={20} color={theme.green} />
+                  </View>
+                </MotionPressable>
+              ))}
+            </View>
+            {productLimit < saleProducts.length ? (
+              <Button
+                label={`Load more (${saleProducts.length - productLimit} remaining)`}
+                onPress={() =>
+                  setProductLimit((limit) =>
+                    Math.min(limit + 24, saleProducts.length)
+                  )
+                }
+              />
+            ) : null}
             <View style={s.panel}>
-              <Text style={s.heading}>Current sale</Text>
+              <View style={s.cartTop}>
+                <View>
+                  <Text style={s.heading}>Current sale</Text>
+                  <Text style={s.secondary}>
+                    {lines.length} {lines.length === 1 ? "item" : "items"}
+                  </Text>
+                </View>
+                <Text style={s.cartTotal}>
+                  {cartValid ? money(total) : "Check quantities"}
+                </Text>
+              </View>
               {!lines.length ? (
                 <Text style={s.secondary}>Choose products to begin.</Text>
               ) : (
@@ -439,169 +570,201 @@ export default function RetailScreen() {
                   </View>
                 ))
               )}
-              <Row
-                label="Sale total"
-                value={cartValid ? money(total) : "Check quantities"}
+              <Button
+                label={
+                  lines.length ? "Payment & checkout" : "Add items to start"
+                }
+                icon={<ShoppingBasket size={17} color={theme.green} />}
+                onPress={() => setPaymentSheet(true)}
               />
-              <Field
-                label="Amount paid now, excluding change (blank = full total; 0 = utang)"
-                value={paid}
-                onChangeText={(v) => {
-                  setPaid(v);
-                  setSaleId(createLocalId());
-                  setPaymentConfirmed(false);
-                }}
-                decimal
-              />
-              <Text style={s.label}>Payment goes to</Text>
-              <View style={s.wrap}>
-                {paymentAccounts.map((a) => (
+            </View>
+            <Sheet
+              visible={paymentSheet}
+              title="Payment & checkout"
+              onClose={() => setPaymentSheet(false)}
+            >
+              <View style={s.panel}>
+                <Row
+                  label="Sale total"
+                  value={cartValid ? money(total) : "Check quantities"}
+                />
+                <Field
+                  label="Amount received now · blank means full total, 0 means utang"
+                  value={paid}
+                  onChangeText={(v) => {
+                    setPaid(v);
+                    setSaleId(createLocalId());
+                    setPaymentConfirmed(false);
+                  }}
+                  decimal
+                  currency
+                />
+                <Text style={s.label}>Payment goes to</Text>
+                <View style={s.wrap}>
+                  {paymentAccounts.map((a) => (
+                    <Button
+                      key={a.id}
+                      selected={a.id === account}
+                      label={a.name}
+                      onPress={() => {
+                        setAccount(a.id);
+                        setSaleId(createLocalId());
+                        setPaymentConfirmed(false);
+                      }}
+                    />
+                  ))}
+                </View>
+                <Text style={s.label}>Customer for unpaid amount</Text>
+                <View style={s.wrap}>
                   <Button
-                    key={a.id}
-                    selected={a.id === account}
-                    label={a.name}
+                    label="None / paid sale"
+                    selected={!customer}
                     onPress={() => {
-                      setAccount(a.id);
+                      setCustomer("");
                       setSaleId(createLocalId());
-                      setPaymentConfirmed(false);
                     }}
                   />
-                ))}
-              </View>
-              <Text style={s.label}>Customer for unpaid amount</Text>
-              <View style={s.wrap}>
-                <Button
-                  label="None / paid sale"
-                  selected={!customer}
+                  {data.customers.map((c) => (
+                    <Button
+                      key={c.id}
+                      label={c.name}
+                      selected={customer === c.id}
+                      onPress={() => {
+                        setCustomer(c.id);
+                        setSaleId(createLocalId());
+                      }}
+                    />
+                  ))}
+                </View>
+                <Check
+                  label="Payment shown above has been received (skip for fully unpaid sale)."
+                  value={paymentConfirmed}
+                  onPress={() => setPaymentConfirmed(!paymentConfirmed)}
+                />
+                <Check
+                  label="The sale really occurred; record it even if stock is below zero."
+                  value={stockOverride}
                   onPress={() => {
-                    setCustomer("");
+                    setStockOverride(!stockOverride);
                     setSaleId(createLocalId());
                   }}
                 />
-                {data.customers.map((c) => (
-                  <Button
-                    key={c.id}
-                    label={c.name}
-                    selected={customer === c.id}
-                    onPress={() => {
-                      setCustomer(c.id);
-                      setSaleId(createLocalId());
-                    }}
-                  />
-                ))}
+                <Button label="Complete recorded sale" onPress={complete} />
               </View>
-              <Check
-                label="Payment shown above has been received (skip for fully unpaid sale)."
-                value={paymentConfirmed}
-                onPress={() => setPaymentConfirmed(!paymentConfirmed)}
-              />
-              <Check
-                label="The sale really occurred; record it even if stock is below zero."
-                value={stockOverride}
-                onPress={() => {
-                  setStockOverride(!stockOverride);
-                  setSaleId(createLocalId());
-                }}
-              />
-              <Button label="Complete recorded sale" onPress={complete} />
-            </View>
+            </Sheet>
           </>
         ) : null}
         {tab === "Stock" ? (
           <>
-            <Button
-              label={showCreate ? "Close product setup" : "Add product"}
-              onPress={() => setShowCreate(!showCreate)}
-            />
+            <View style={s.panel}>
+              <Text style={s.heading}>Inventory</Text>
+              <Text style={s.secondary}>
+                {data.products.length} products · receive stock or correct
+                counts
+              </Text>
+              <Button
+                icon={<Plus size={18} color={theme.green} />}
+                label="Add product"
+                onPress={() => setShowCreate(true)}
+              />
+            </View>
             {showCreate ? (
-              <View style={s.panel}>
-                <Text style={s.heading}>New product</Text>
-                <Field
-                  label="Product name"
-                  value={name}
-                  onChangeText={setName}
-                />
-                <View style={s.wrap}>
-                  {(["piece", "gram", "cup"] as const).map((u) => (
-                    <Button
-                      key={u}
-                      label={u === "gram" ? "Kilograms (stored as grams)" : u}
-                      selected={unit === u}
-                      onPress={() => setUnit(u)}
-                    />
-                  ))}
+              <Sheet
+                visible={showCreate}
+                title="New product"
+                onClose={() => setShowCreate(false)}
+              >
+                <View style={s.panel}>
+                  <Text style={s.heading}>New product</Text>
+                  <Field
+                    label="Product name"
+                    value={name}
+                    onChangeText={setName}
+                  />
+                  <View style={s.wrap}>
+                    {(["piece", "gram", "cup"] as const).map((u) => (
+                      <Button
+                        key={u}
+                        label={u === "gram" ? "Kilograms (stored as grams)" : u}
+                        selected={unit === u}
+                        onPress={() => setUnit(u)}
+                      />
+                    ))}
+                  </View>
+                  <Text style={s.secondary}>
+                    Cup means one consistent store-defined cup. No automatic
+                    pack or cup-to-weight conversion.
+                  </Text>
+                  <Field
+                    label={`Selling price per ${unit === "gram" ? "kg" : unit} (₱)`}
+                    value={price}
+                    onChangeText={setPrice}
+                    decimal
+                    currency
+                  />
+                  <Field
+                    label="Cost per selling unit (₱; blank = unknown)"
+                    value={cost}
+                    onChangeText={setCost}
+                    decimal
+                    currency
+                  />
+                  <Check
+                    label="Track stock"
+                    value={tracking}
+                    onPress={() => setTracking(!tracking)}
+                  />
+                  {tracking ? (
+                    <>
+                      <Field
+                        label={`Opening stock (${unit === "gram" ? "kg" : unit})`}
+                        value={opening}
+                        onChangeText={setOpening}
+                        decimal
+                      />
+                      <Field
+                        label={`Low stock threshold (${unit === "gram" ? "kg" : unit})`}
+                        value={threshold}
+                        onChangeText={setThreshold}
+                        decimal
+                      />
+                    </>
+                  ) : null}
+                  <Check
+                    label="Favorite"
+                    value={favorite}
+                    onPress={() => setFavorite(!favorite)}
+                  />
+                  <Button
+                    label="Save product"
+                    onPress={() =>
+                      run(
+                        () =>
+                          retailStore().createProduct({
+                            id: productId.current,
+                            name,
+                            unit,
+                            price: parseMoney(price),
+                            cost: cost.trim() ? parseMoney(cost) : null,
+                            openingStock: parseQuantity(opening, unit),
+                            threshold: parseQuantity(threshold, unit),
+                            trackStock: tracking,
+                            favorite,
+                          }),
+                        () => {
+                          setName("");
+                          setPrice("");
+                          setCost("");
+                          setOpening("0");
+                          setThreshold("0");
+                          setShowCreate(false);
+                          productId.current = createLocalId();
+                        }
+                      )
+                    }
+                  />
                 </View>
-                <Text style={s.secondary}>
-                  Cup means one consistent store-defined cup. No automatic pack
-                  or cup-to-weight conversion.
-                </Text>
-                <Field
-                  label={`Selling price per ${unit === "gram" ? "kg" : unit} (₱)`}
-                  value={price}
-                  onChangeText={setPrice}
-                  decimal
-                />
-                <Field
-                  label="Cost per selling unit (₱; blank = unknown)"
-                  value={cost}
-                  onChangeText={setCost}
-                  decimal
-                />
-                <Check
-                  label="Track stock"
-                  value={tracking}
-                  onPress={() => setTracking(!tracking)}
-                />
-                {tracking ? (
-                  <>
-                    <Field
-                      label={`Opening stock (${unit === "gram" ? "kg" : unit})`}
-                      value={opening}
-                      onChangeText={setOpening}
-                      decimal
-                    />
-                    <Field
-                      label={`Low stock threshold (${unit === "gram" ? "kg" : unit})`}
-                      value={threshold}
-                      onChangeText={setThreshold}
-                      decimal
-                    />
-                  </>
-                ) : null}
-                <Check
-                  label="Favorite"
-                  value={favorite}
-                  onPress={() => setFavorite(!favorite)}
-                />
-                <Button
-                  label="Save product"
-                  onPress={() =>
-                    run(
-                      () =>
-                        retailStore().createProduct({
-                          id: productId.current,
-                          name,
-                          unit,
-                          price: parseMoney(price),
-                          cost: cost.trim() ? parseMoney(cost) : null,
-                          openingStock: parseQuantity(opening, unit),
-                          threshold: parseQuantity(threshold, unit),
-                          trackStock: tracking,
-                          favorite,
-                        }),
-                      () => {
-                        setName("");
-                        setPrice("");
-                        setCost("");
-                        setOpening("0");
-                        setThreshold("0");
-                        setShowCreate(false);
-                        productId.current = createLocalId();
-                      }
-                    )
-                  }
-                />
-              </View>
+              </Sheet>
             ) : null}
             <View style={s.panel}>
               <Text style={s.heading}>Current stock</Text>
@@ -639,63 +802,72 @@ export default function RetailScreen() {
               ))}
             </View>
             {stockSelection ? (
-              <View style={s.panel}>
-                <Text style={s.heading}>{stockSelection.name}</Text>
-                <View style={s.wrap}>
-                  <Button
-                    label="Receive stock"
-                    selected={stockMode === "receive"}
-                    onPress={() => setStockMode("receive")}
+              <Sheet
+                visible={!!stockSelection}
+                title={`Adjust ${stockSelection.name}`}
+                onClose={() => setStockProduct("")}
+              >
+                <View style={s.panel}>
+                  <Text style={s.heading}>{stockSelection.name}</Text>
+                  <View style={s.wrap}>
+                    <Button
+                      label="Receive stock"
+                      selected={stockMode === "receive"}
+                      onPress={() => setStockMode("receive")}
+                    />
+                    <Button
+                      label="Count / correct stock"
+                      selected={stockMode === "count"}
+                      onPress={() => setStockMode("count")}
+                    />
+                  </View>
+                  <Field
+                    label={`${stockMode === "receive" ? "Quantity received" : "Actual total count"} (${stockSelection.unit === "gram" ? "kg" : stockSelection.unit})`}
+                    value={stockQty}
+                    onChangeText={setStockQty}
+                    decimal
+                  />
+                  <Field
+                    label="Reason / delivery note"
+                    value={stockReason}
+                    onChangeText={setStockReason}
+                  />
+                  <Field
+                    label="New cost per selling unit (₱; blank = unchanged)"
+                    value={stockCost}
+                    onChangeText={setStockCost}
+                    decimal
+                    currency
                   />
                   <Button
-                    label="Count / correct stock"
-                    selected={stockMode === "count"}
-                    onPress={() => setStockMode("count")}
+                    label="Save stock movement"
+                    onPress={() =>
+                      run(
+                        () =>
+                          retailStore().stock({
+                            id: stockId.current,
+                            productId: stockSelection.id,
+                            mode: stockMode,
+                            quantity: parseQuantity(
+                              stockQty,
+                              stockSelection.unit
+                            ),
+                            reason: stockReason,
+                            cost: stockCost.trim()
+                              ? parseMoney(stockCost)
+                              : null,
+                          }),
+                        () => {
+                          setStockQty("");
+                          setStockReason("");
+                          setStockCost("");
+                          stockId.current = createLocalId();
+                        }
+                      )
+                    }
                   />
                 </View>
-                <Field
-                  label={`${stockMode === "receive" ? "Quantity received" : "Actual total count"} (${stockSelection.unit === "gram" ? "kg" : stockSelection.unit})`}
-                  value={stockQty}
-                  onChangeText={setStockQty}
-                  decimal
-                />
-                <Field
-                  label="Reason / delivery note"
-                  value={stockReason}
-                  onChangeText={setStockReason}
-                />
-                <Field
-                  label="New cost per selling unit (₱; blank = unchanged)"
-                  value={stockCost}
-                  onChangeText={setStockCost}
-                  decimal
-                />
-                <Button
-                  label="Save stock movement"
-                  onPress={() =>
-                    run(
-                      () =>
-                        retailStore().stock({
-                          id: stockId.current,
-                          productId: stockSelection.id,
-                          mode: stockMode,
-                          quantity: parseQuantity(
-                            stockQty,
-                            stockSelection.unit
-                          ),
-                          reason: stockReason,
-                          cost: stockCost.trim() ? parseMoney(stockCost) : null,
-                        }),
-                      () => {
-                        setStockQty("");
-                        setStockReason("");
-                        setStockCost("");
-                        stockId.current = createLocalId();
-                      }
-                    )
-                  }
-                />
-              </View>
+              </Sheet>
             ) : null}
             <View style={s.panel}>
               <Text style={s.heading}>Latest stock movements</Text>
@@ -718,37 +890,62 @@ export default function RetailScreen() {
         {tab === "Utang" ? (
           <>
             <View style={s.panel}>
-              <Text style={s.heading}>Add customer</Text>
-              <Field
-                label="Customer name"
-                value={customerName}
-                onChangeText={setCustomerName}
-              />
-              <Field
-                label="Existing debt (₱; not a new sale)"
-                value={openingDebt}
-                onChangeText={setOpeningDebt}
-                decimal
-              />
+              <View style={s.cartTop}>
+                <View>
+                  <Text style={s.heading}>Customer accounts</Text>
+                  <Text style={s.secondary}>
+                    {data.customers.length} customers
+                  </Text>
+                </View>
+                <Text style={s.cartTotal}>
+                  {money(data.summary.debt_centavos)}
+                </Text>
+              </View>
               <Button
-                label="Save customer"
-                onPress={() =>
-                  run(
-                    () =>
-                      retailStore().createCustomer(
-                        customerId.current,
-                        customerName,
-                        parseMoney(openingDebt)
-                      ),
-                    () => {
-                      setCustomerName("");
-                      setOpeningDebt("0");
-                      customerId.current = createLocalId();
-                    }
-                  )
-                }
+                icon={<Plus size={18} color={theme.green} />}
+                label="Add customer"
+                onPress={() => setCustomerSheet(true)}
               />
             </View>
+            <Sheet
+              visible={customerSheet}
+              title="Add customer"
+              onClose={() => setCustomerSheet(false)}
+            >
+              <View style={s.panel}>
+                <Field
+                  label="Customer name"
+                  value={customerName}
+                  onChangeText={setCustomerName}
+                />
+                <Field
+                  label="Existing debt (₱; not a new sale)"
+                  value={openingDebt}
+                  onChangeText={setOpeningDebt}
+                  decimal
+                  currency
+                />
+                <Button
+                  label="Save customer"
+                  onPress={() =>
+                    run(
+                      () =>
+                        retailStore().createCustomer(
+                          customerId.current,
+                          customerName,
+                          parseMoney(openingDebt)
+                        ),
+                      () => {
+                        setCustomerName("");
+                        setOpeningDebt("0");
+                        customerId.current = createLocalId();
+                        setCustomerSheet(false);
+                      }
+                    )
+                  }
+                />
+              </View>
+            </Sheet>
             <View style={s.panel}>
               <Text style={s.heading}>Outstanding debts</Text>
               {data.customers.length ? (
@@ -767,64 +964,71 @@ export default function RetailScreen() {
               )}
             </View>
             {borrower ? (
-              <View style={s.panel}>
-                <Text style={s.heading}>{borrower.name} · repayment</Text>
-                <Text style={s.secondary}>
-                  A repayment reduces debt; it does not create another sale.
-                </Text>
-                <Field
-                  label="Amount received (₱)"
-                  value={repayment}
-                  onChangeText={setRepayment}
-                  decimal
-                />
-                <Text style={s.label}>Received into</Text>
-                <View style={s.wrap}>
-                  {paymentAccounts.map((a) => (
-                    <Button
-                      key={a.id}
-                      label={a.name}
-                      selected={account === a.id}
-                      onPress={() => setAccount(a.id)}
-                    />
+              <Sheet
+                visible={!!borrower}
+                title={`${borrower.name} · repayment`}
+                onClose={() => setCustomer("")}
+              >
+                <View style={s.panel}>
+                  <Text style={s.heading}>{borrower.name} · repayment</Text>
+                  <Text style={s.secondary}>
+                    A repayment reduces debt; it does not create another sale.
+                  </Text>
+                  <Field
+                    label="Amount received (₱)"
+                    value={repayment}
+                    onChangeText={setRepayment}
+                    decimal
+                    currency
+                  />
+                  <Text style={s.label}>Received into</Text>
+                  <View style={s.wrap}>
+                    {paymentAccounts.map((a) => (
+                      <Button
+                        key={a.id}
+                        label={a.name}
+                        selected={account === a.id}
+                        onPress={() => setAccount(a.id)}
+                      />
+                    ))}
+                  </View>
+                  <Button
+                    label="Record money received"
+                    onPress={() =>
+                      run(
+                        () =>
+                          retailStore().repay({
+                            id: repayId.current,
+                            customerId: borrower.id,
+                            amount: parseMoney(repayment),
+                            accountId: account,
+                          }),
+                        () => {
+                          setRepayment("");
+                          repayId.current = createLocalId();
+                          setDebtHistory(
+                            retailStore().customerHistory(borrower.id)
+                          );
+                        }
+                      )
+                    }
+                  />
+                  <Text style={s.heading}>Latest debt entries</Text>
+                  {debtHistory.map((e, i) => (
+                    <View key={i} style={s.line}>
+                      <Row
+                        label={e.reason}
+                        value={`${e.amount_centavos >= 0 ? "+" : ""}${money(e.amount_centavos)}`}
+                      />
+                      <Text style={s.secondary}>
+                        {new Date(e.created_at).toLocaleString("en-PH", {
+                          timeZone: "Asia/Manila",
+                        })}
+                      </Text>
+                    </View>
                   ))}
                 </View>
-                <Button
-                  label="Record money received"
-                  onPress={() =>
-                    run(
-                      () =>
-                        retailStore().repay({
-                          id: repayId.current,
-                          customerId: borrower.id,
-                          amount: parseMoney(repayment),
-                          accountId: account,
-                        }),
-                      () => {
-                        setRepayment("");
-                        repayId.current = createLocalId();
-                        setDebtHistory(
-                          retailStore().customerHistory(borrower.id)
-                        );
-                      }
-                    )
-                  }
-                />
-                <Text style={s.heading}>Latest debt entries</Text>
-                {debtHistory.map((e, i) => (
-                  <View key={i} style={s.line}>
-                    <Row
-                      label={e.reason}
-                      value={`${e.amount_centavos >= 0 ? "+" : ""}${money(e.amount_centavos)}`}
-                    />
-                    <Text style={s.secondary}>
-                      {new Date(e.created_at).toLocaleString("en-PH", {
-                        timeZone: "Asia/Manila",
-                      })}
-                    </Text>
-                  </View>
-                ))}
-              </View>
+              </Sheet>
             ) : null}
           </>
         ) : null}
@@ -835,18 +1039,22 @@ export default function RetailScreen() {
               <Row
                 label="Product sales"
                 value={money(data.summary.sales_centavos)}
+                animatedValue={data.summary.sales_centavos}
               />
               <Row
                 label="Payments collected at sale"
                 value={money(data.summary.collected_sales_centavos)}
+                animatedValue={data.summary.collected_sales_centavos}
               />
               <Row
                 label="Utang repayments received"
                 value={money(data.summary.repayments_centavos)}
+                animatedValue={data.summary.repayments_centavos}
               />
               <Row
                 label="Outstanding debt (all dates)"
                 value={money(data.summary.debt_centavos)}
+                animatedValue={data.summary.debt_centavos}
               />
               <Row
                 label="Estimated gross profit, known costs only"
@@ -855,14 +1063,21 @@ export default function RetailScreen() {
                     ? money(data.summary.estimated_margin_centavos)
                     : "—"
                 }
+                animatedValue={
+                  data.summary.known_cost_sales_centavos
+                    ? data.summary.estimated_margin_centavos
+                    : undefined
+                }
               />
               <Row
                 label="Sales with known cost"
                 value={money(data.summary.known_cost_sales_centavos)}
+                animatedValue={data.summary.known_cost_sales_centavos}
               />
               <Row
                 label="Sales with unknown cost"
                 value={money(data.summary.unknown_cost_sales_centavos)}
+                animatedValue={data.summary.unknown_cost_sales_centavos}
               />
               <Text style={s.secondary}>
                 Cost is the last entered cost snapshot. This is not net profit.
@@ -874,7 +1089,11 @@ export default function RetailScreen() {
               <Text style={s.heading}>Sales by product</Text>
               {data.byProduct.map((p, i) => (
                 <View key={i}>
-                  <Row label={p.name} value={money(p.revenue_centavos)} />
+                  <Row
+                    label={p.name}
+                    value={money(p.revenue_centavos)}
+                    animatedValue={p.revenue_centavos}
+                  />
                   <Text style={s.secondary}>
                     {displayQuantity(p.quantity_base, p.unit)}
                   </Text>
@@ -882,7 +1101,12 @@ export default function RetailScreen() {
               ))}
               <Text style={s.heading}>Payments collected by account</Text>
               {data.byPayment.map((p, i) => (
-                <Row key={i} label={p.name} value={money(p.paid_centavos)} />
+                <Row
+                  key={i}
+                  label={p.name}
+                  value={money(p.paid_centavos)}
+                  animatedValue={p.paid_centavos}
+                />
               ))}
             </View>
             <View style={s.panel}>
@@ -895,6 +1119,7 @@ export default function RetailScreen() {
                         timeZone: "Asia/Manila",
                       })}
                       value={money(sale.total_centavos)}
+                      animatedValue={sale.total_centavos}
                     />
                     <Text style={s.secondary}>
                       Paid {money(sale.paid_centavos)} · Utang{" "}
@@ -913,27 +1138,51 @@ export default function RetailScreen() {
   );
 }
 const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: "#f6f7f5" },
+  screen: { flex: 1, backgroundColor: theme.bg },
   content: { width: "100%", maxWidth: 760, alignSelf: "center", gap: 16 },
-  brand: { fontFamily: "NotoSans_600SemiBold", fontSize: 16, color: "#24513c" },
-  title: { fontFamily: "NotoSans_600SemiBold", fontSize: 24, color: "#15271d" },
+  topline: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  dayPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    borderRadius: 18,
+    backgroundColor: theme.mint,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  dayText: {
+    fontFamily: "NotoSans_600SemiBold",
+    fontSize: 12,
+    color: theme.green,
+  },
+  brand: {
+    fontFamily: "NotoSans_600SemiBold",
+    fontSize: 11,
+    letterSpacing: 1.2,
+    color: theme.green,
+  },
+  title: { fontFamily: "Vollkorn_700Bold", fontSize: 30, color: theme.ink },
   heading: {
     fontFamily: "NotoSans_600SemiBold",
     fontSize: 18,
-    color: "#15271d",
+    color: theme.ink,
   },
-  body: { fontFamily: "NotoSans_400Regular", fontSize: 16, color: "#15271d" },
+  body: { fontFamily: "NotoSans_400Regular", fontSize: 16, color: theme.ink },
   secondary: {
     fontFamily: "NotoSans_400Regular",
     fontSize: 14,
     lineHeight: 21,
-    color: "#586258",
+    color: theme.muted,
   },
-  label: { fontFamily: "NotoSans_600SemiBold", fontSize: 14, color: "#28392d" },
+  label: { fontFamily: "NotoSans_600SemiBold", fontSize: 14, color: theme.ink },
   amount: {
     fontFamily: "NotoSans_600SemiBold",
     fontSize: 16,
-    color: "#15271d",
+    color: theme.ink,
     fontVariant: ["tabular-nums"],
     textAlign: "right",
   },
@@ -943,36 +1192,40 @@ const s = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
     borderWidth: 1,
-    borderColor: "#aeb8af",
-    borderRadius: 8,
+    borderColor: theme.line,
+    borderRadius: 14,
     fontFamily: "NotoSans_400Regular",
     fontSize: 16,
     backgroundColor: "#fff",
-    color: "#15271d",
+    color: theme.ink,
   },
   button: {
     minHeight: 48,
     padding: 12,
     borderWidth: 1,
-    borderColor: "#aeb8af",
-    borderRadius: 8,
+    borderColor: theme.line,
+    borderRadius: 14,
     justifyContent: "center",
-    backgroundColor: "#fff",
+    backgroundColor: theme.surface,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
   },
   buttonText: {
     fontFamily: "NotoSans_600SemiBold",
     fontSize: 14,
-    color: "#1a3e2b",
+    color: theme.green,
   },
-  selected: { backgroundColor: "#e3eae4", borderColor: "#385943" },
+  selected: { backgroundColor: theme.mint, borderColor: theme.green },
+  compactButton: { minHeight: 38, paddingVertical: 8, paddingHorizontal: 12 },
   wrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   panel: {
     padding: 16,
     gap: 16,
     borderWidth: 1,
-    borderColor: "#d8dfd8",
-    borderRadius: 8,
-    backgroundColor: "#fff",
+    borderColor: theme.line,
+    borderRadius: 20,
+    backgroundColor: theme.surface,
   },
   row: {
     flexDirection: "row",
@@ -984,7 +1237,7 @@ const s = StyleSheet.create({
     gap: 8,
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: "#e4e9e4",
+    borderBottomColor: theme.line,
   },
   check: { minHeight: 48, justifyContent: "center", paddingVertical: 8 },
   flex: { flex: 1 },
@@ -992,7 +1245,97 @@ const s = StyleSheet.create({
     fontFamily: "NotoSans_400Regular",
     fontSize: 15,
     lineHeight: 22,
-    color: "#9d2925",
+    color: theme.danger,
   },
-  notice: { fontFamily: "NotoSans_400Regular", fontSize: 15, color: "#24513c" },
+  segmented: {
+    flexDirection: "row",
+    gap: 4,
+    backgroundColor: "#EAF1EC",
+    padding: 5,
+    borderRadius: 18,
+  },
+  segment: {
+    flex: 1,
+    minHeight: 48,
+    alignItems: "center",
+    justifyContent: "center",
+    flexDirection: "row",
+    gap: 5,
+    borderRadius: 14,
+  },
+  segmentActive: { backgroundColor: theme.green },
+  segmentText: {
+    fontFamily: "NotoSans_600SemiBold",
+    fontSize: 12,
+    color: theme.muted,
+  },
+  segmentTextActive: { color: "#fff" },
+  productHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  productList: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
+  searchBox: {
+    minHeight: 52,
+    backgroundColor: theme.surface,
+    borderColor: theme.line,
+    borderWidth: 1,
+    borderRadius: 16,
+    paddingHorizontal: 15,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  searchInput: {
+    flex: 1,
+    fontFamily: "NotoSans_400Regular",
+    fontSize: 16,
+    color: theme.ink,
+    paddingVertical: 12,
+  },
+  productCard: {
+    flexBasis: "47%",
+    flexGrow: 1,
+    minHeight: 88,
+    backgroundColor: theme.surface,
+    borderColor: theme.line,
+    borderWidth: 1,
+    borderRadius: 18,
+    padding: 14,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  productInfo: { flex: 1, gap: 5 },
+  productNameLine: { flexDirection: "row", alignItems: "center", gap: 6 },
+  productName: {
+    fontFamily: "NotoSans_600SemiBold",
+    fontSize: 15,
+    color: theme.ink,
+    flexShrink: 1,
+  },
+  productMeta: {
+    fontFamily: "NotoSans_400Regular",
+    fontSize: 12,
+    color: theme.muted,
+  },
+  addCircle: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: theme.mint,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  cartTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  cartTotal: {
+    fontFamily: "Vollkorn_700Bold",
+    fontSize: 24,
+    color: theme.green,
+  },
 });
