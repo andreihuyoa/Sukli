@@ -29,6 +29,10 @@ Option C now provides Today, Sell, Services and Activity tabs, focused account/c
 - Durable carts and closed-day guards. Products Cash is separate from Services Cash.
 - Initial active catalogue is Ice plus explicitly entered products; no unvalidated migration of legacy costs or units.
 
+## Ice, Utang and starter catalog — 2 November 2026
+
+Ice now has current-count-only stock controls, count confirmation and automatic sale deductions. Customer credit profiles expose immutable purchased products/prices/units and a chronological running balance with repayments. A researched 74-item reference catalog is browsable separately from actual inventory, with owner-entered price/cost/count and duplicate activation prevention. Migration and transaction checks pass. See [catalog research and validation](starter-catalog.md) and [review CSV](starter-catalog.csv) for sources, migration behavior and the final simulator UI limitation.
+
 ## Phase 3 — conditional, deferred
 
 Dedicated counter hardware, scanners, keypads, printers, automatic cloud backups and provider integrations remain deferred until real usage validates a need. No purchases, paid services, provider integrations or deployments have been made.

@@ -85,11 +85,13 @@ export function MotionPressable({
 export function Sheet({
   visible,
   title,
+  error,
   onClose,
   children,
 }: {
   visible: boolean;
   title: string;
+  error?: string;
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -141,6 +143,14 @@ export function Sheet({
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ padding: 20, paddingBottom: 48, gap: 18 }}
         >
+          {error ? (
+            <Text
+              accessibilityRole="alert"
+              style={{ color: t.danger, fontSize: 16 }}
+            >
+              {error}
+            </Text>
+          ) : null}
           {children}
         </ScrollView>
       </KeyboardAvoidingView>
