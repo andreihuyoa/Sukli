@@ -43,3 +43,10 @@ export const listOperations = () => store().listOperations();
 export const listCloses = () => store().listCloses();
 
 export const dailySummary = (date?: string) => store().dailySummary(date);
+
+export const renameAccount = (id: string, name: string) =>
+  store().renameAccount(id, name);
+
+export const updateAccount = (
+  input: Parameters<LedgerStore["updateAccount"]>[0]
+) => store().updateAccount(input);

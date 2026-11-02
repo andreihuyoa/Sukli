@@ -26,9 +26,12 @@ try {
     path.join(out, "schema.js")
   );
   const { LedgerStore } = require(path.join(out, "store.js"));
-  const { parseMoney, calculateService, businessDate } = require(
-    path.join(out, "calculations.js")
-  );
+  const {
+    parseMoney,
+    formatMoneyInput,
+    calculateService,
+    businessDate,
+  } = require(path.join(out, "calculations.js"));
   let db = new DatabaseSync(path.join(out, "ledger.db"));
   db.exec("PRAGMA foreign_keys=ON");
   db.exec(financeSchemaSql);
@@ -66,6 +69,15 @@ try {
     referenceSuffix: "0012",
   };
   ledger.createAccount("gcash", "GCash", 500000);
+  const edit = {id:"account-edit",accountId:"gcash",name:"GCash Renamed",observed:500000,note:""};
+  assert.throws(()=>ledger.updateAccount({...edit,observed:500100}), /Explain/);
+  assert.equal(ledger.listAccounts().find(a=>a.id==="gcash").name,"GCash");
+  assert.equal(ledger.listOperations().some(o=>o.id===edit.id),false);
+  ledger.updateAccount(edit);
+  ledger.updateAccount(edit);
+  assert.equal(ledger.listAccounts().find(a=>a.id==="gcash").name,"GCash Renamed");
+  assert.throws(()=>ledger.updateAccount({...edit,observed:500001}),/different/);
+
   assert.throws(() => ledger.completeService(input), /opening/);
   ledger.setCashOpeningBalance(200000);
   ledger.saveDraft('{"amount":"1000"}');
@@ -115,6 +127,20 @@ try {
   for (const bad of ["1.001", "-1", "1e3", "", "NaN"])
     assert.throws(() => parseMoney(bad));
   assert.equal(parseMoney("0.29"), 29);
+  for (const value of ["10000", "10,000", "10,000.00"])
+    assert.equal(parseMoney(value), 1000000);
+  assert.equal(parseMoney("1,234.56"), 123456);
+  assert.equal(formatMoneyInput("10000.10"), "10,000.10");
+  assert.equal(formatMoneyInput("10000"), "10,000");
+  assert.equal(formatMoneyInput(""), "");
+  for (const bad of ["1,00", "10,,000", "1,000.001", "1.000,00"])
+    assert.throws(() => parseMoney(bad));
+  ledger.renameAccount("gcash", "GCash Store");
+  assert.equal(
+    ledger.listAccounts().find((a) => a.id === "gcash").name,
+    "GCash Store"
+  );
+  assert.throws(() => ledger.renameAccount("services-cash", "Other"));
   assert.equal(businessDate(Date.UTC(2026, 9, 29, 16)), "2026-10-30");
   assert.throws(() => calculateService("load", 100, 101, 0, "withheld"));
   assert.throws(() =>

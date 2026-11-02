@@ -1,12 +1,30 @@
 export type ServiceKind = "cash_in" | "cash_out" | "load";
 export type FeeMode = "extra" | "withheld";
 export function parseMoney(value: string): number {
-  if (!/^\d+(\.\d{1,2})?$/.test(value.trim()))
-    throw new Error("Enter a positive amount with at most two decimal places.");
-  const [whole, fraction = ""] = value.trim().split(".");
+  const input = value.trim();
+  if (!/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,2})?$/.test(input))
+    throw new Error(
+      "Enter an amount with at most two decimal places (for example, 10,000.00)."
+    );
+  const [whole, fraction = ""] = input.replace(/,/g, "").split(".");
   const result = Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
   assertMoney(result);
   return result;
+}
+// Presentation only: never round in-progress text or change native selection.
+export function formatMoneyInput(value: string): string {
+  const input = value.trim();
+  if (!input) return "";
+  try {
+    parseMoney(input);
+  } catch {
+    return value;
+  }
+  const [whole, fraction] = input.replace(/,/g, "").split(".");
+  return (
+    whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",") +
+    (fraction === undefined ? "" : "." + fraction)
+  );
 }
 export function assertMoney(value: number): void {
   if (!Number.isSafeInteger(value) || value < 0 || value > 100000000000)

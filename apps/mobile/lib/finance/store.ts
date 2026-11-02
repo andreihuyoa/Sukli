@@ -65,6 +65,63 @@ export class LedgerStore {
       Date.now()
     );
   }
+  renameAccount(id: string, name: string) {
+    if (["services-cash", "products-cash"].includes(id))
+      throw new Error("Cash pool names are fixed.");
+    if (!name.trim() || name.trim().length > 80)
+      throw new Error("Account name must contain 1–80 characters.");
+    if (!this.listAccounts().some((a) => a.id === id))
+      throw new Error("Unknown account.");
+    this.sql.runSync(
+      "UPDATE money_accounts SET name=? WHERE id=?",
+      name.trim(),
+      id
+    );
+  }
+  updateAccount(input: {
+    id: string;
+    accountId: string;
+    name: string;
+    observed: number;
+    note: string;
+  }) {
+    assertMoney(input.observed);
+    if (!input.name.trim() || input.name.trim().length > 80)
+      throw new Error("Account name must contain 1–80 characters.");
+    this.sql.withTransactionSync(() => {
+      const account = this.listAccounts().find((a) => a.id === input.accountId);
+      if (!account) throw new Error("Unknown account.");
+      const now = Date.now();
+      if (
+        !this.operation(
+          input.id,
+          "account_update",
+          JSON.stringify(input),
+          input.note.trim(),
+          null,
+          now
+        )
+      )
+        return;
+      if (!["services-cash", "products-cash"].includes(account.id))
+        this.sql.runSync(
+          "UPDATE money_accounts SET name=? WHERE id=?",
+          input.name.trim(),
+          account.id
+        );
+      this.check(
+        {
+          id: input.id,
+          accountId: account.id,
+          observed: input.observed,
+          adjust: true,
+          note: input.note,
+        },
+        null,
+        now
+      );
+    });
+  }
   hasCashOpeningBalance(): boolean {
     return this.hasOpeningBalance("services-cash");
   }
