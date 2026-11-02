@@ -7,7 +7,15 @@ const fs = require("fs");
 
 process.env.EXPO_ROUTER_APP_ROOT = path.join(__dirname, "..", "app");
 
-const { regenerateDeclarations } = require("expo-router/build/typed-routes");
+// SDK 58 moved the generator into Expo CLI's router-server dependency.
+const expoRoot = path.dirname(require.resolve("expo/package.json"));
+const cliRoot = path.dirname(
+  require.resolve("@expo/cli/package.json", { paths: [expoRoot] })
+);
+const generator = require.resolve("@expo/router-server/build/typed-routes", {
+  paths: [cliRoot],
+});
+const { regenerateDeclarations } = require(generator);
 const outDir = path.join(__dirname, "..", ".expo", "types");
 fs.mkdirSync(outDir, { recursive: true });
 regenerateDeclarations(outDir);

@@ -8,7 +8,7 @@
     "reset-project": "node ./scripts/reset-project.js",
     "lint": "expo lint",
     "router:types": "node ./scripts/regenerate-router-types.cjs",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "pnpm run router:types && tsc --noEmit",
     "test:finance": "node scripts/test-finance.cjs",
     "test:retail": "node scripts/test-retail.cjs",
     "test:recovery": "node scripts/test-recovery.cjs",
