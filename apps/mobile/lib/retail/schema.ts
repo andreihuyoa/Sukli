@@ -32,3 +32,27 @@ INSERT OR IGNORE INTO money_accounts(id,name,opening_centavos,created_at) VALUES
 INSERT OR IGNORE INTO retail_products(id,name,unit,price_centavos,cost_centavos,stock_base,threshold_base,track_stock,favorite)
  VALUES('ice-piece','Ice','piece',500,NULL,0,0,0,1);
 `;
+
+// Applied after the original retail migration so existing stores retain their
+// inventory and receivables. New installs run the same upgrade after m0003.
+export const retailUpgradeSql = `
+CREATE TABLE IF NOT EXISTS retail_catalog_categories (
+ id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS retail_catalog_items (
+ id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, brand TEXT NOT NULL,
+ category_id TEXT NOT NULL REFERENCES retail_catalog_categories(id),
+ variant TEXT NOT NULL, package_size TEXT NOT NULL, sale_unit TEXT NOT NULL,
+ base_unit TEXT NOT NULL CHECK(base_unit IN ('piece','gram')),
+ barcode TEXT, image_url TEXT, source_url TEXT
+);
+ALTER TABLE retail_products ADD COLUMN catalog_id TEXT REFERENCES retail_catalog_items(id);
+ALTER TABLE retail_products ADD COLUMN sale_unit TEXT NOT NULL DEFAULT 'piece';
+ALTER TABLE retail_products ADD COLUMN stock_count_confirmed INTEGER NOT NULL DEFAULT 1 CHECK(stock_count_confirmed IN (0,1));
+ALTER TABLE retail_sale_lines ADD COLUMN sale_unit TEXT NOT NULL DEFAULT 'piece';
+CREATE UNIQUE INDEX IF NOT EXISTS retail_products_catalog_id ON retail_products(catalog_id);
+UPDATE retail_products SET sale_unit=CASE unit WHEN 'gram' THEN 'kg' WHEN 'cup' THEN 'cup' ELSE 'piece' END;
+UPDATE retail_sale_lines SET sale_unit=CASE unit WHEN 'gram' THEN 'kg' WHEN 'cup' THEN 'cup' ELSE 'piece' END;
+UPDATE retail_products SET stock_count_confirmed=CASE WHEN track_stock=1 THEN 1 ELSE 0 END;
+UPDATE retail_products SET track_stock=1 WHERE id='ice-piece';
+`;

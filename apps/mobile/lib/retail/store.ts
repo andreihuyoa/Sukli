@@ -16,6 +16,9 @@ export interface Product {
   threshold_base: number;
   track_stock: number;
   favorite: number;
+  catalog_id?: string | null;
+  sale_unit?: string;
+  stock_count_confirmed?: number;
 }
 export interface Customer {
   id: string;
@@ -32,6 +35,35 @@ export interface ProductInput {
   threshold: number;
   trackStock: boolean;
   favorite: boolean;
+  catalogId?: string | null;
+  saleUnit?: string;
+}
+export interface CustomerProfileEntry {
+  id: number;
+  eventId: string;
+  kind: "opening" | "credit" | "repayment";
+  amount_centavos: number;
+  signed_centavos: number;
+  reason: string;
+  created_at: number;
+  balance_centavos: number;
+  total_centavos: number | null;
+  paid_centavos: number | null;
+  lines: {
+    name: string;
+    unit: Unit;
+    sale_unit: string;
+    quantity_base: number;
+    price_centavos: number;
+    total_centavos: number;
+  }[];
+}
+export interface CustomerProfile {
+  customer: Customer;
+  openingBalance: number;
+  entries: CustomerProfileEntry[];
+  remainingBalance: number;
+  status: "open" | "partial" | "settled";
 }
 export interface CheckoutInput {
   id: string;
@@ -151,11 +183,39 @@ export class RetailStore {
     assertMoney(input.price);
     if (!input.price) throw new Error("Price must be greater than zero.");
     if (input.cost !== null) assertMoney(input.cost);
+    const saleUnit =
+      input.saleUnit === undefined
+        ? input.unit === "gram"
+          ? "kg"
+          : input.unit
+        : input.saleUnit.trim();
+    if (!saleUnit || saleUnit.length > 40)
+      throw new Error("Enter a sale unit up to 40 characters.");
     assertQuantity(input.openingStock);
     assertQuantity(input.threshold);
     this.event(input.id, "product", input, (now) => {
+      if (input.catalogId) {
+        const duplicate = this.sql.getFirstSync<{ id: string }>(
+          "SELECT id FROM retail_products WHERE catalog_id IS NULL AND lower(trim(name))=lower(trim(?)) AND unit=? LIMIT 1",
+          input.name,
+          input.unit
+        );
+        if (duplicate)
+          throw new Error(
+            "A matching inventory item already exists. Use that item instead."
+          );
+      }
+      if (input.catalogId) {
+        const catalogItem = this.sql.getFirstSync<{ base_unit: string }>(
+          "SELECT base_unit FROM retail_catalog_items WHERE id=?",
+          input.catalogId
+        );
+        if (!catalogItem) throw new Error("Catalog item not found.");
+        if (catalogItem.base_unit !== input.unit)
+          throw new Error("Choose the catalog item's matching base unit.");
+      }
       this.sql.runSync(
-        "INSERT INTO retail_products VALUES(?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO retail_products(id,name,unit,price_centavos,cost_centavos,stock_base,threshold_base,track_stock,favorite,catalog_id,sale_unit) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
         input.id,
         input.name.trim(),
         input.unit,
@@ -164,7 +224,9 @@ export class RetailStore {
         input.trackStock ? input.openingStock : 0,
         input.threshold,
         input.trackStock ? 1 : 0,
-        input.favorite ? 1 : 0
+        input.favorite ? 1 : 0,
+        input.catalogId ?? null,
+        saleUnit
       );
       if (input.trackStock && input.openingStock)
         this.sql.runSync(
@@ -198,6 +260,22 @@ export class RetailStore {
         );
     });
   }
+  updateProductPrice(id: string, productId: string, price: number) {
+    assertMoney(price);
+    if (!price) throw new Error("Price must be greater than zero.");
+    this.event(id, "price", { productId, price }, () => {
+      const result = this.sql.getFirstSync<{ id: string }>(
+        "SELECT id FROM retail_products WHERE id=?",
+        productId
+      );
+      if (!result) throw new Error("Product not found.");
+      this.sql.runSync(
+        "UPDATE retail_products SET price_centavos=? WHERE id=?",
+        price,
+        productId
+      );
+    });
+  }
   stock(input: {
     id: string;
     productId: string;
@@ -217,6 +295,12 @@ export class RetailStore {
         input.productId
       );
       if (!p) throw new Error("Product not found.");
+      if (
+        p.id === "ice-piece" &&
+        !p.stock_count_confirmed &&
+        input.mode === "receive"
+      )
+        throw new Error("Count the physical Ice stock before receiving more.");
       const delta =
         input.mode === "receive"
           ? input.quantity
@@ -224,8 +308,9 @@ export class RetailStore {
       const next = p.stock_base + delta;
       assertQuantity(next);
       this.sql.runSync(
-        "UPDATE retail_products SET track_stock=1,stock_base=?,cost_centavos=COALESCE(?,cost_centavos) WHERE id=?",
+        "UPDATE retail_products SET track_stock=1,stock_base=?,stock_count_confirmed=CASE WHEN ?='count' THEN 1 ELSE stock_count_confirmed END,cost_centavos=COALESCE(?,cost_centavos) WHERE id=?",
         next,
+        input.mode,
         input.cost,
         input.productId
       );
@@ -266,6 +351,8 @@ export class RetailStore {
           line.productId
         );
         if (!p) throw new Error("Product not found.");
+        if (p.id === "ice-piece" && !p.stock_count_confirmed)
+          throw new Error("Count the physical Ice stock before selling it.");
         if (
           p.track_stock &&
           p.stock_base < line.quantity &&
@@ -322,11 +409,12 @@ export class RetailStore {
       );
       for (const line of lines) {
         this.sql.runSync(
-          "INSERT INTO retail_sale_lines(sale_id,product_id,name,unit,quantity_base,price_centavos,cost_centavos,total_centavos,cost_total_centavos) VALUES(?,?,?,?,?,?,?,?,?)",
+          "INSERT INTO retail_sale_lines(sale_id,product_id,name,unit,sale_unit,quantity_base,price_centavos,cost_centavos,total_centavos,cost_total_centavos) VALUES(?,?,?,?,?,?,?,?,?,?)",
           input.id,
           line.p.id,
           line.p.name,
           line.p.unit,
+          line.p.sale_unit || (line.p.unit === "gram" ? "kg" : line.p.unit),
           line.quantity,
           line.p.price_centavos,
           line.p.cost_centavos,
@@ -515,5 +603,90 @@ export class RetailStore {
       "SELECT amount_centavos,reason,created_at FROM retail_receivables WHERE customer_id=? ORDER BY id DESC LIMIT 30",
       id
     );
+  }
+  customerProfile(id: string): CustomerProfile | null {
+    const customer = this.sql.getFirstSync<Customer>(
+      `SELECT c.id,c.name,COALESCE(SUM(r.amount_centavos),0) balance_centavos
+       FROM retail_customers c LEFT JOIN retail_receivables r ON r.customer_id=c.id
+       WHERE c.id=? GROUP BY c.id`,
+      id
+    );
+    if (!customer) return null;
+    const events = this.sql.getAllSync<{
+      id: number;
+      event_id: string;
+      amount_centavos: number;
+      reason: string;
+      created_at: number;
+      total_centavos: number | null;
+      paid_centavos: number | null;
+    }>(
+      `SELECT r.id,r.event_id,r.amount_centavos,r.reason,r.created_at,s.total_centavos,s.paid_centavos
+       FROM retail_receivables r LEFT JOIN retail_sales s ON s.id=r.event_id
+       WHERE r.customer_id=? ORDER BY r.id`,
+      id
+    );
+    const saleLines = this.sql.getAllSync<{
+      sale_id: string;
+      name: string;
+      unit: Unit;
+      sale_unit: string;
+      quantity_base: number;
+      price_centavos: number;
+      total_centavos: number;
+    }>(
+      `SELECT l.sale_id,l.name,l.unit,l.sale_unit,l.quantity_base,l.price_centavos,l.total_centavos
+       FROM retail_sale_lines l
+       JOIN retail_sales s ON s.id=l.sale_id
+       JOIN retail_receivables r ON r.event_id=s.id AND r.customer_id=? AND r.reason='Credit sale'
+       ORDER BY l.id`,
+      id
+    );
+    const linesBySale = new Map<string, CustomerProfileEntry["lines"]>();
+    for (const line of saleLines) {
+      const { sale_id: saleId, ...snapshot } = line;
+      const lines = linesBySale.get(saleId) ?? [];
+      lines.push(snapshot);
+      linesBySale.set(saleId, lines);
+    }
+    let balance = 0;
+    const entries: CustomerProfileEntry[] = events.map((event) => {
+      balance += event.amount_centavos;
+      const kind: CustomerProfileEntry["kind"] =
+        event.reason === "Opening debt"
+          ? "opening"
+          : event.reason === "Repayment"
+            ? "repayment"
+            : "credit";
+      return {
+        id: event.id,
+        eventId: event.event_id,
+        kind,
+        amount_centavos: Math.abs(event.amount_centavos),
+        signed_centavos: event.amount_centavos,
+        reason: event.reason,
+        created_at: event.created_at,
+        balance_centavos: balance,
+        total_centavos: event.total_centavos,
+        paid_centavos: event.paid_centavos,
+        lines: linesBySale.get(event.event_id) ?? [],
+      };
+    });
+    return {
+      customer,
+      openingBalance:
+        entries.find((entry) => entry.kind === "opening")?.amount_centavos ?? 0,
+      entries,
+      remainingBalance: balance,
+      status:
+        balance === 0
+          ? "settled"
+          : entries.some(
+                (entry) =>
+                  entry.kind === "repayment" || (entry.paid_centavos ?? 0) > 0
+              )
+            ? "partial"
+            : "open",
+    };
   }
 }

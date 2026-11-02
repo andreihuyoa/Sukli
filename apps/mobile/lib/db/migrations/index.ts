@@ -1,4 +1,4 @@
-import { retailSchemaSql } from "../../retail/schema";
+import { retailSchemaSql, retailUpgradeSql } from "../../retail/schema";
 import { financeSchemaSql, financeOperationsSql } from "../../finance/schema";
 /**
  * Static migration manifest for expo-sqlite / Drizzle useMigrations().
@@ -247,6 +247,12 @@ export const migrations: DrizzleMigrations = {
         tag: "0003_retail_operations",
         breakpoints: true,
       },
+      {
+        idx: 4,
+        when: 1793491200000,
+        tag: "0004_retail_catalog_and_counted_ice",
+        breakpoints: true,
+      },
     ],
   },
   migrations: {
@@ -254,5 +260,6 @@ export const migrations: DrizzleMigrations = {
     m0001: addStatementBreakpoints(financeSchemaSql),
     m0002: addStatementBreakpoints(financeOperationsSql),
     m0003: addStatementBreakpoints(retailSchemaSql),
+    m0004: addStatementBreakpoints(retailUpgradeSql),
   },
 };
