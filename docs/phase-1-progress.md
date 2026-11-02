@@ -15,6 +15,10 @@ Updated 1 November 2026. Approved scope: [replanning.md](replanning.md).
 
 Expo SDK 58 and the required recovery/security packages are installed through pnpm. The combined app passes TypeScript and Expo lint checks. An iOS simulator pilot passed; physical store-device acceptance remains open.
 
+## Companion redesign — 2 November 2026
+
+Option C now provides Today, Sell, Services and Activity tabs, focused account/checkout/stock sheets, a smaller Settings entry screen, and a reusable motion system with OS reduced-motion support. Currency parsing accepts grouped amounts and stores integer centavos; existing account corrections are explicit, atomic, auditable operations. See [mobile-design.md](mobile-design.md) for motion rules, simulator coverage and limitations. No dependencies were added. The implementation is committed locally on the current branch.
+
 ## Phase 2 — implemented product pilot
 
 - Separate integer-money retail tables preserve the legacy prototype database.
